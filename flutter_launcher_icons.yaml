@@ -1,0 +1,11 @@
+# iOS app icon. Android uses the native app's adaptive icon copied into android/app/src/main/res/mipmap-*.
+# Regenerate with: dart run flutter_launcher_icons
+#
+# TODO before App Store submission: replace with a 1024×1024 PNG master from design —
+# the current source is the 432 px Android foreground, upscaled.
+flutter_launcher_icons:
+  android: false
+  ios: true
+  image_path_ios: "assets/branding/icon_foreground.webp"
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"

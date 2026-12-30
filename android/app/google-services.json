@@ -1,0 +1,135 @@
+{
+  "project_info": {
+    "project_number": "1068949076400",
+    "firebase_url": "https://merchant-91b0e.firebaseio.com",
+    "project_id": "merchant-91b0e",
+    "storage_bucket": "merchant-91b0e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1068949076400:android:bd1ed2f1f623aafd2dfe75",
+        "android_client_info": {
+          "package_name": "com.bijlipay.merchant.flu"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1068949076400-j7ujsqkgbpnokvf70p18vdjh7a7uqvks.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bijlipay.merchant.flu",
+            "certificate_hash": "102c0cd41df5139f1981162664dbf132ba60ba34"
+          }
+        },
+        {
+          "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhUxLsSWkXUppYnp8mXxSOCcrtFnRvBLw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1068949076400:android:40735899e1277e5a2dfe75",
+        "android_client_info": {
+          "package_name": "com.bijlipay.merchant.staging"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhUxLsSWkXUppYnp8mXxSOCcrtFnRvBLw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1068949076400:android:442a8c80141dd2ae2dfe75",
+        "android_client_info": {
+          "package_name": "com.bijlipay.vyparapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhUxLsSWkXUppYnp8mXxSOCcrtFnRvBLw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1068949076400:android:0f7afd6bc6b1e8342dfe75",
+        "android_client_info": {
+          "package_name": "com.bijlipay.vyparapp.staging"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhUxLsSWkXUppYnp8mXxSOCcrtFnRvBLw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1068949076400-p9qipn30gm3asgdp3cqt6qp4jvbv1eb0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
