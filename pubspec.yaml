@@ -45,6 +45,11 @@ dev_dependencies:
   flutter_native_splash: ^2.4.8
 
 flutter:
+  # Firebase iOS SDK 13 (used via Swift Package Manager) needs Xcode 26.2+.
+  # CocoaPods uses Firebase 12. Remove this block after upgrading Xcode.
+  config:
+    enable-swift-package-manager: false
+
   uses-material-design: true
 
   assets:
