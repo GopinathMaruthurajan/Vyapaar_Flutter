@@ -1,8 +1,9 @@
 {
   "FLAVOR": "staging",
-  "BASE_URL": "https://bportal.bijlipay.co.in:9027/",
+  "BASE_URL": "https://uatapp2.bijlipay.co.in:9027/",
   "MAINTENANCE_API_URL": "https://bportal.bijlipay.co.in:9031/",
   "APP_STORE_ID": "",
   "RISK_API_URL": "https://test-risk.bijlipay.co.in/v1/merchant/risk/",
-  "RISK_DEV_MERCHANT_ID": "BPY1234"
+  "RISK_DEV_MERCHANT_ID": "BPY1234",
+  "ZIPPY_URL": "https://test-zippy.bijlipay.co.in/"
 }

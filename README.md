@@ -26,6 +26,7 @@ iOS builds need a Mac with Xcode: `flutter build ipa --dart-define-from-file=env
 | `lib/core/storage/app_storage.dart` | `PreferenceHelper` (token + PIN in Keychain/Keystore) |
 | `lib/core/theme/` | `values/colors.xml`, Montserrat fonts |
 | `lib/app/routes.dart`, `router.dart` | `navigation/mobile_navigation.xml` |
+| `lib/features/zippy/` | `ui/zippy/` (chatbot sheet; `ZIPPY_URL` in `env/*.json`) |
 | `lib/features/<screen>/` | `ui/<screen>/` |
 
 API calls return `ApiResult` (`ApiSuccess` / `ApiFailure`); nothing is toasted automatically —

@@ -312,6 +312,15 @@ class VyapaarApi {
         (j) => dataOf(j, (data) => FileUploadData.fromJson(asJson(data))),
       );
 
+  /// Short-lived RS256 JWT that logs the merchant into the Zippy chatbot; null if the reply has none.
+  Future<ApiResult<String?>> zippyToken() => _c.send((d) => d.post('txn/zippy-token'), (json) {
+    final j = asJson(json);
+    for (final v in [j['data'], j['token']]) {
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+    }
+    return null;
+  });
+
   Future<ApiResult<BaseResponse>> newDeviceScanPick(NewDeviceScanPickRequest r) =>
       _c.send((d) => d.post('txn/new-device-scan-pick', data: r.toJson()), BaseResponse.fromJson);
 

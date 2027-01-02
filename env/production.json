@@ -4,5 +4,6 @@
   "MAINTENANCE_API_URL": "https://bportal.bijlipay.co.in:9031/",
   "APP_STORE_ID": "",
   "RISK_API_URL": "https://test-risk.bijlipay.co.in/v1/merchant/risk/",
-  "RISK_DEV_MERCHANT_ID": ""
+  "RISK_DEV_MERCHANT_ID": "",
+  "ZIPPY_URL": "https://zippy.bijlipay.co.in/"
 }

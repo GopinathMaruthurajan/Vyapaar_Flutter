@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/app_shell.dart';
+import '../../app/routes.dart';
 import '../../core/network/api_result.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/api/vyapaar_api.dart';
@@ -12,6 +16,7 @@ import '../../data/risk/risk_models.dart';
 import '../risk_hold/risk_hold_screen.dart';
 import '../risk_hold/risk_widgets.dart';
 import '../transactions/txn_widgets.dart';
+import '../zippy/zippy_chat_sheet.dart';
 import 'create_ticket_sheet.dart';
 
 Color ticketStatusColor(String status) {
@@ -89,6 +94,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
   int _riskOpenTotal = 0;
   int _riskClosedTotal = 0;
   int _generation = 0;
+  bool _chatOpen = false;
 
   @override
   void initState() {
@@ -135,6 +141,15 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
     if (await showCreateTicketSheet(context)) await _load();
   }
 
+  Future<void> _openChat() async {
+    if (_chatOpen) return;
+    _chatOpen = true;
+    final supportTab = AppBottomBar.routes.indexOf(Routes.support);
+    final tab = await showZippyChat(context, selectedTab: supportTab);
+    _chatOpen = false;
+    if (mounted && tab != null && tab != supportTab) StatefulNavigationShell.maybeOf(context)?.goBranch(tab);
+  }
+
   Future<void> _openItem(SupportItem item) async {
     final c = item.riskCase;
     if (c?.caseId != null) {
@@ -176,7 +191,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
           ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [NoRecords()])
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(top: 6, bottom: 88),
+              padding: const EdgeInsets.only(top: 6, bottom: 148),
               children: [for (final i in list) _SupportCard(item: i, onTap: () => _openItem(i))],
             ),
     );
@@ -202,13 +217,37 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
             Expanded(child: TabBarView(children: [tab(open), tab(closed)])),
           ],
         ),
-        floatingActionButton: FloatingActionButton(
-          tooltip: 'Report an Issue',
-          backgroundColor: AppColors.appThemeDark,
-          foregroundColor: AppColors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          onPressed: _create,
-          child: const Icon(Icons.add),
+        floatingActionButton: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 52,
+              child: FloatingActionButton(
+                heroTag: null,
+                tooltip: 'Chat with us',
+                backgroundColor: AppColors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: AppColors.gainsboro),
+                ),
+                onPressed: _openChat,
+                child: SvgPicture.asset('assets/images/ic_chat.svg', width: 32, height: 32),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox.square(
+              dimension: 52,
+              child: FloatingActionButton(
+                heroTag: null,
+                tooltip: 'Report an Issue',
+                backgroundColor: AppColors.appThemeDark,
+                foregroundColor: AppColors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                onPressed: _create,
+                child: const Icon(Icons.add),
+              ),
+            ),
+          ],
         ),
       ),
     );

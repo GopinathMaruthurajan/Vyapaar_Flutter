@@ -2,7 +2,7 @@ class Env {
   Env._();
 
   static const flavor = String.fromEnvironment('FLAVOR', defaultValue: 'staging');
-  static const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'https://bportal.bijlipay.co.in:9027/');
+  static const baseUrl = String.fromEnvironment('BASE_URL', defaultValue: 'https://uatapp2.bijlipay.co.in:9027/');
   static const maintenanceApiUrl = String.fromEnvironment(
     'MAINTENANCE_API_URL',
     defaultValue: 'https://bportal.bijlipay.co.in:9031/',
@@ -16,6 +16,8 @@ class Env {
   );
 
   static const riskDevMerchantId = String.fromEnvironment('RISK_DEV_MERCHANT_ID', defaultValue: 'BPY1234');
+
+  static const zippyUrl = String.fromEnvironment('ZIPPY_URL', defaultValue: 'https://test-zippy.bijlipay.co.in/');
 
   static bool get isStaging => flavor == 'staging';
 }
