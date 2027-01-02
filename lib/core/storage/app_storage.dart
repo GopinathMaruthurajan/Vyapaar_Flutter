@@ -29,6 +29,9 @@ class AppStorage {
   Future<String?> readSecure(String key) => _secure.read(key: key);
   Future<void> writeSecure(String key, String value) => _secure.write(key: key, value: value);
 
+  /// Re-reads preferences that the background push handler may have changed.
+  Future<void> reload() => _prefs.reload();
+
   String getString(String key, [String def = '']) => _prefs.getString(key) ?? def;
   bool getBool(String key, [bool def = false]) => _prefs.getBool(key) ?? def;
   int getInt(String key, [int def = 0]) => _prefs.getInt(key) ?? def;

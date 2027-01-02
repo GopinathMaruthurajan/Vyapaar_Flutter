@@ -12,6 +12,9 @@ import '../features/auth/set_pin_screen.dart';
 import '../features/auth/verify_otp_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/maintenance/maintenance_screen.dart';
+import '../features/manage_users/add_edit_user_screen.dart';
+import '../features/manage_users/manage_users_screen.dart';
+import '../features/manage_users/user_details_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/profile/profile_screen.dart';
@@ -92,6 +95,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       over(Routes.qrScanner, (_) => const QrScannerScreen()),
       over(Routes.notifications, (_) => const NotificationsScreen()),
       over(Routes.riskHold, (s) => RiskHoldScreen(source: s.extra as RiskActivitySource? ?? RiskActivitySource.quickLink)),
+      over(Routes.manageUsers, (_) => const ManageUsersScreen()),
+      over(Routes.userDetails, (s) => UserDetailsScreen(userId: s.extra! as String)),
+      over(Routes.editUser, (s) => AddEditUserScreen(userId: s.extra as String?)),
       over(Routes.riskCase, (s) => RiskCaseScreen(args: s.extra! as RiskCaseArgs)),
     ],
   );

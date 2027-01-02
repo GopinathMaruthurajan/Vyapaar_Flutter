@@ -30,7 +30,8 @@ class TransactionsScreen extends ConsumerStatefulWidget {
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
-    final ids = MerchantIds.of(ref.watch(profileProvider));
+    final session = ref.watchSession();
+    final ids = MerchantIds.ofSession(session);
     final pages = <(String, Widget)>[
       if (ids.tids.isNotEmpty) ('POS', _PosTab(tids: ids.tids)),
       if (ids.vpas.isNotEmpty) ('STATIC QR', _QrTab(vpas: ids.vpas)),
@@ -49,9 +50,31 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       ),
     );
 
-    if (pages.isEmpty) return Column(children: [headerFor(pos: false), const NoRecords()]);
+    if (pages.isEmpty) {
+      return Column(
+        children: [
+          headerFor(pos: false),
+          if (session.hasNothingAssigned)
+            const Expanded(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    MerchantIds.nothingAssigned,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.onyx),
+                  ),
+                ),
+              ),
+            )
+          else
+            const NoRecords(),
+        ],
+      );
+    }
 
     return DefaultTabController(
+      key: ValueKey(pages.map((p) => p.$1).join()), // the tabs change when the Owner changes access
       length: pages.length,
       child: Column(
         children: [
@@ -113,6 +136,15 @@ class _PosTabState extends ConsumerState<_PosTab> with AutomaticKeepAliveClientM
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void didUpdateWidget(_PosTab old) {
+    super.didUpdateWidget(old);
+    final kept = _stillAssigned(_selected, widget.tids);
+    if (kept.length == _selected.length && kept.containsAll(_selected)) return;
+    _selected = kept;
+    _loadTotal();
+  }
 
   List<String> get _tids => [
     for (final t in widget.tids)
@@ -277,6 +309,15 @@ class _QrTabState extends ConsumerState<_QrTab> with AutomaticKeepAliveClientMix
   @override
   bool get wantKeepAlive => true;
 
+  @override
+  void didUpdateWidget(_QrTab old) {
+    super.didUpdateWidget(old);
+    final kept = _stillAssigned(_selected, widget.vpas);
+    if (kept.length == _selected.length && kept.containsAll(_selected)) return;
+    _selected = kept;
+    _loadTotal();
+  }
+
   // Android sends no VPA on first load (its list starts empty); we send the selection.
   List<String> get _vpas => [
     for (final v in widget.vpas)
@@ -397,6 +438,13 @@ class _QrTabState extends ConsumerState<_QrTab> with AutomaticKeepAliveClientMix
 }
 
 // ================================================================ shared
+
+/// Drops selected IDs that are no longer available. Never empty: a request without an ID would ask
+/// for the whole merchant's data.
+Set<String> _stillAssigned(Set<String> selected, List<String> available) {
+  final kept = selected.where(available.contains).toSet();
+  return kept.isEmpty ? {available.first} : kept;
+}
 
 class _Toolbar extends StatelessWidget {
   const _Toolbar({

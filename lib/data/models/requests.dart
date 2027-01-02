@@ -35,6 +35,29 @@ class TransactionRequest {
   Map<String, dynamic> toJson() => {'txnStatus': txnStatus, 'txnType': txnType, 'dateRange': dateRange};
 }
 
+/// Body for adding and editing a Manager. [mobileNo] is null when editing: it cannot change.
+class MerchantUserRequest {
+  const MerchantUserRequest({
+    required this.name,
+    this.mobileNo,
+    required this.accessType,
+    this.tidList = const [],
+    this.vpaList = const [],
+  });
+  final String name;
+  final String? mobileNo;
+  final String accessType;
+  final List<String> tidList;
+  final List<String> vpaList;
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'mobileNo': ?mobileNo,
+    'accessType': accessType,
+    'tidList': tidList,
+    'vpaList': vpaList,
+  };
+}
+
 class UpdateUserRequest {
   const UpdateUserRequest({required this.speakOutEnable, required this.language});
   final bool speakOutEnable;

@@ -33,4 +33,9 @@ class Routes {
   // Full-screen pages
   static const notifications = '/notifications';
   static const qrScanner = '/scan';
+
+  // Manage Users (Owner only)
+  static const manageUsers = '/users';
+  static const userDetails = '/users/details';
+  static const editUser = '/users/edit';
 }

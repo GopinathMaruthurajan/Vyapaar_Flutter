@@ -27,10 +27,25 @@ iOS builds need a Mac with Xcode: `flutter build ipa --dart-define-from-file=env
 | `lib/core/theme/` | `values/colors.xml`, Montserrat fonts |
 | `lib/app/routes.dart`, `router.dart` | `navigation/mobile_navigation.xml` |
 | `lib/features/zippy/` | `ui/zippy/` (chatbot sheet; `ZIPPY_URL` in `env/*.json`) |
+| `lib/features/manage_users/` | `ui/manage_users/` (Owner adds Managers) |
+| `lib/data/user_session.dart` | `data/UserSession` (Owner or Manager, assigned TIDs / VPAs) |
+| `lib/core/network/session_guard.dart` | `remote/SessionGuard` (blocked users, token renewal) |
 | `lib/features/<screen>/` | `ui/<screen>/` |
 
 API calls return `ApiResult` (`ApiSuccess` / `ApiFailure`); nothing is toasted automatically —
 screens decide what to show.
+
+### User management and its dummy backend
+
+The proposed API is in `docs/user-management-api.md`; the backend does not have it yet. Until then
+`USER_MGMT_MOCK` in `env/staging.json` answers those calls inside the app (data is lost on restart).
+It must stay `"false"` in `env/production.json`. In a staging build:
+
+- Log in as 9000000001 (no PIN yet), 9000000002 (deactivated) or 9000000003 (deleted).
+- Open a user and tap **TEST: VIEW APP AS THIS MANAGER**; **TEST OPTIONS** on My Account goes back
+  to the Owner or simulates being deactivated or deleted.
+
+How to remove it is described in `lib/data/mock/mock_data.dart`.
 
 ## Status
 

@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/env.dart';
 import '../storage/app_storage.dart';
 import '../storage/pref_keys.dart';
+import '../../data/mock/user_management_mock.dart';
 import 'api_result.dart';
+import 'session_guard.dart';
 
 final deviceTokenProvider = NotifierProvider<DeviceTokenNotifier, String>(DeviceTokenNotifier.new);
 
@@ -25,8 +27,11 @@ class ApiClient {
     required String baseUrl,
     required String Function() token,
     required String Function() deviceToken,
+    SessionGuard? guard,
     Dio? dio,
-  }) : dio = dio ?? Dio() {
+  }) : _token = token,
+       _guard = guard,
+       dio = dio ?? Dio() {
     this.dio.options
       ..baseUrl = baseUrl
       ..connectTimeout = const Duration(seconds: 120)
@@ -54,15 +59,20 @@ class ApiClient {
   }
 
   final Dio dio;
+  final String Function() _token;
+
+  /// Handles blocked users and token renewal; without it a 401 simply logs the user out.
+  final SessionGuard? _guard;
 
   Future<ApiResult<T>> send<T>(
     Future<Response<dynamic>> Function(Dio dio) request,
     T Function(dynamic json) parse, {
     bool isLoginRequest = false,
   }) async {
-    final Response<dynamic> res;
+    Response<dynamic> res;
     try {
       res = await request(dio);
+      if (res.statusCode == HttpCode.unauthorized) res = await _retryWithNewToken(res);
     } on DioException catch (e) {
       return _transportFailure(e);
     }
@@ -76,7 +86,30 @@ class ApiClient {
         return ApiFailure(code: code, message: HttpMessage.ioException, body: res.data);
       }
     }
+    final sentAuth = _sentAuth(res);
+    if (await _guard?.handleReply(res.data, sentAuth: sentAuth) ?? false) return _sessionEnded(code, res.data);
+    // The session ended while this call was running; whatever ended it has told the user.
+    if (_guard != null && code == HttpCode.unauthorized && sentAuth != null && _token().isEmpty) {
+      return _sessionEnded(code, res.data);
+    }
     return _httpFailure<T>(code, res.data, isLoginRequest);
+  }
+
+  static String? _sentAuth(Response<dynamic> res) => res.requestOptions.headers['Authorization'] as String?;
+
+  /// No message, so screens that toast it show nothing over the "access removed" popup.
+  static ApiFailure<T> _sessionEnded<T>(int code, Object? body) => ApiFailure(code: code, message: '', body: body);
+
+  /// Renews the access token once and repeats the request; returns [res] when that is not possible.
+  Future<Response<dynamic>> _retryWithNewToken(Response<dynamic> res) async {
+    final guard = _guard;
+    final sentAuth = _sentAuth(res);
+    if (guard == null || sentAuth == null) return res;
+    if (await guard.renewToken(sentAuth) == null) return res;
+    final options = res.requestOptions;
+    final body = options.data;
+    if (body is FormData) options.data = body.clone(); // a form can be sent only once
+    return dio.fetch<dynamic>(options);
   }
 
   ApiFailure<T> _httpFailure<T>(int code, dynamic body, bool isLoginRequest) {
@@ -128,11 +161,14 @@ class ApiClient {
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final storage = ref.watch(appStorageProvider);
-  return ApiClient(
+  final client = ApiClient(
     baseUrl: Env.baseUrl,
     token: () => storage.accessToken,
     deviceToken: () => ref.read(deviceTokenProvider),
+    guard: ref.watch(sessionGuardProvider),
   );
+  if (Env.userMgmtMock) client.dio.interceptors.add(UserManagementMockInterceptor(storage));
+  return client;
 });
 
 final maintenanceClientProvider = Provider<ApiClient>((ref) {

@@ -5,10 +5,13 @@ import '../core/network/api_result.dart';
 import '../core/storage/app_storage.dart';
 import '../core/storage/pref_keys.dart';
 import '../core/voice/voice_settings_bridge.dart';
+
 import 'api/vyapaar_api.dart';
 import 'models/auth_profile.dart';
+import 'merchant_users.dart';
 import 'models/requests.dart';
 import 'risk/risk_api.dart';
+import 'user_session.dart';
 
 final profileProvider = NotifierProvider<ProfileNotifier, ProfileData?>(ProfileNotifier.new);
 
@@ -39,6 +42,8 @@ class SessionService {
           return const ApiFailure(code: HttpCode.ioException, message: HttpMessage.ioException);
         }
         await _storage.setAccessToken(data.accessToken);
+        final refreshToken = data.refreshToken ?? '';
+        if (refreshToken.isNotEmpty) await _storage.writeSecure(PrefKeys.refreshKey, refreshToken);
         await _storage.put(PrefKeys.loggedIn, true);
     }
     return refreshProfile();
@@ -46,20 +51,13 @@ class SessionService {
 
   Future<ApiResult<ProfileData>> refreshProfile() async {
     final result = await _api.profile();
-    if (result case ApiSuccess(data: final p)) {
+    // Not after a logout or block: a late reply must not bring a wiped session back.
+    if (result case ApiSuccess(data: final p) when _storage.accessToken.isNotEmpty) {
       _ref.read(profileProvider.notifier).set(p);
       final s = _storage;
       await Future.wait([
-        s.put(PrefKeys.tidList, p.tidList.toString()),
-        s.put(PrefKeys.vpaList, p.vpaList.toString()),
-        s.put(PrefKeys.merchantName, p.merchantName),
-        s.put(PrefKeys.mobileNo, p.mobileNo),
-        s.put(PrefKeys.email, p.email),
-        s.put(PrefKeys.merchantAddress, p.merchantAddress),
-        s.put(PrefKeys.accountNo, p.accountNo),
-        s.put(PrefKeys.bankName, p.bankName),
-        s.put(PrefKeys.branch, p.branch),
-        s.put(PrefKeys.ifscCode, p.ifscCode),
+        for (final MapEntry(:key, :value) in UserSession.profileEntries(p).entries)
+          value == null ? s.remove(key) : s.put(key, value),
         s.put(PrefKeys.language, p.language),
         s.put(PrefKeys.speakOutEnable, p.speakOutEnable),
         VoiceSettingsBridge.sync(enabled: p.speakOutEnable, language: p.language),
@@ -81,8 +79,21 @@ class SessionService {
           .catchError((Object _) {});
     }
     await _storage.wipeExcept({PrefKeys.merchantName, PrefKeys.mobileNo, PrefKeys.isOnboardingCompleted});
-    _ref.read(profileProvider.notifier).set(null);
+    forget();
   }
+
+  /// Drops the in-memory data of a user whose stored session has been wiped.
+  void forget() {
+    _ref.read(profileProvider.notifier).set(null);
+    _ref.invalidate(merchantUsersProvider);
+  }
+}
+
+/// Who is logged in. Read it where it is used rather than keeping it: it reflects one moment.
+extension UserSessionRef on WidgetRef {
+  /// Rebuilds the widget when the profile changes.
+  UserSession watchSession() => UserSession(watch(profileProvider), read(appStorageProvider));
+  UserSession readSession() => UserSession(read(profileProvider), read(appStorageProvider));
 }
 
 final sessionServiceProvider = Provider<SessionService>(SessionService.new);

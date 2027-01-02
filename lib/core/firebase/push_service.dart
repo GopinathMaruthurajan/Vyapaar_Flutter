@@ -15,6 +15,7 @@ import '../../data/risk/risk_activity.dart';
 import '../../data/risk/risk_api.dart';
 import '../../data/risk/risk_push.dart';
 import '../network/api_client.dart';
+import '../network/session_guard.dart';
 import '../storage/app_storage.dart';
 import '../storage/pref_keys.dart';
 import '../voice/payment_voice.dart';
@@ -23,6 +24,16 @@ import 'push_routing.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
+  // Silent push: the Owner deactivated or deleted this user. Never shown as a notification.
+  if (SessionGuard.isBlockedPush(message.data)) {
+    try {
+      DartPluginRegistrant.ensureInitialized();
+      await SessionGuard(await AppStorage.create()).handlePush(message.data);
+    } catch (e) {
+      debugPrint('Background block failed: $e'); // the next API reply blocks instead
+    }
+    return;
+  }
   if (!Platform.isAndroid) return;
   if (needsAppDisplay(message.data, hasNotificationBlock: message.notification != null)) {
     try {
@@ -111,6 +122,18 @@ class PushService {
     if (data != null && routeForPush(data) != null) pendingPush = data;
   }
 
+  /// Drops the push token so pushes already registered for a blocked user stop arriving.
+  Future<void> renewToken() async {
+    if (!firebaseReady) return;
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await _saveToken(token);
+    } catch (e) {
+      debugPrint('Push token renewal failed: $e');
+    }
+  }
+
   void openPending() {
     final data = pendingPush;
     pendingPush = null;
@@ -142,6 +165,7 @@ class PushService {
   }
 
   Future<void> _showForeground(RemoteMessage m) async {
+    if (SessionGuard.isBlockedPush(m.data)) return _ref.read(sessionGuardProvider).handlePush(m.data);
     final caseId = riskCaseIdOf(m.data);
     if (caseId != null) riskCaseChanges.add(caseId); // an open case reloads itself
     if (!Platform.isAndroid) return; // iOS: banner + spoken sound come from the system/extension

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/env.dart';
 import '../../core/network/api_result.dart';
 import '../../core/storage/app_storage.dart';
 import '../../core/storage/pref_keys.dart';
@@ -12,9 +13,12 @@ import '../../core/ui/sub_page_header.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/voice/voice_settings_bridge.dart';
 import '../../data/api/vyapaar_api.dart';
+import '../../data/merchant_users.dart';
 import '../../data/models/requests.dart';
 import '../../data/session.dart';
 import '../auth/verify_email_dialog.dart';
+import '../home/home_data.dart';
+import '../manage_users/mock_test_buttons.dart';
 import '../splash/splash_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -48,6 +52,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         if (_languages.contains(data.language)) _language = data.language;
       });
     }
+    // For the count beside "Manage Users".
+    if (!ref.readSession().isManager) await ref.read(merchantUsersProvider.notifier).load(silent: true);
   }
 
   Future<void> _updateUser() async {
@@ -75,6 +81,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final p = ref.watch(profileProvider);
+    final session = ref.watchSession();
+    final manager = session.isManager;
+    final users = ref.watch(merchantUsersProvider);
     String pref(String key) => _storage.getString(key);
 
     final name = p?.merchantName ?? pref(PrefKeys.merchantName);
@@ -176,21 +185,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     padding: EdgeInsets.only(top: 16, bottom: 16),
                     child: Divider(height: 1, color: AppColors.lightSilver),
                   ),
-                  _Field('Merchant Name', name),
+                  _Field(manager ? 'Name' : 'Merchant Name', manager ? session.userName : name),
                   _Field('Contact Number', maskMobileForProfile(mobile)),
-                  _Field(
-                    'Email',
-                    maskEmail(email),
-                    trailing: email.isEmpty
-                        ? null
-                        : _Pill(
-                            label: emailVerified ? 'Verified' : 'Verify',
-                            color: emailVerified ? AppColors.laSalleGreen : AppColors.appThemeDark,
-                            onTap: emailVerified ? null : () => _verifyEmail(email),
-                          ),
-                  ),
-                  _Field('Address', address),
-                  _Field('Bank Details', bank),
+                  // A Manager sees their own details and access, never the merchant's.
+                  if (manager) ...[
+                    const _Field('Role', 'Manager'),
+                    _Field('Merchant Name', name),
+                    _Field(
+                      'Terminal ID / VPA access',
+                      session.hasAllAccess
+                          ? 'All terminals'
+                          : session.hasNothingAssigned
+                          ? MerchantIds.nothingAssigned
+                          : [...session.tids, ...session.vpas].join('\n'),
+                    ),
+                    if (Env.userMgmtMock) const MockOptionsButton(),
+                  ] else ...[
+                    _Field(
+                      'Email',
+                      maskEmail(email),
+                      trailing: email.isEmpty
+                          ? null
+                          : _Pill(
+                              label: emailVerified ? 'Verified' : 'Verify',
+                              color: emailVerified ? AppColors.laSalleGreen : AppColors.appThemeDark,
+                              onTap: emailVerified ? null : () => _verifyEmail(email),
+                            ),
+                    ),
+                    _Field('Address', address),
+                    _Field('Bank Details', bank),
+                  ],
                 ],
               ),
             ),
@@ -200,6 +224,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               children: [
                 const Divider(height: 1, color: AppColors.lightSilver),
+                if (!manager)
+                  InkWell(
+                    onTap: () => context.push(Routes.manageUsers),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.account_circle_outlined, size: 22, color: AppColors.onyx),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              'Manage Users',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.onyx),
+                            ),
+                          ),
+                          if (users.users case final list?)
+                            Text(
+                              '${list.length}/${users.limit}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.sonicSilver,
+                              ),
+                            ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right, size: 20, color: AppColors.appThemeDark),
+                        ],
+                      ),
+                    ),
+                  ),
                 InkWell(
                   onTap: _logout,
                   child: const Padding(

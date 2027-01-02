@@ -19,5 +19,8 @@ class Env {
 
   static const zippyUrl = String.fromEnvironment('ZIPPY_URL', defaultValue: 'https://test-zippy.bijlipay.co.in/');
 
+  /// Stands in for the User Management APIs until they are live. Never on in production.
+  static const userMgmtMock = flavor != 'production' && bool.fromEnvironment('USER_MGMT_MOCK');
+
   static bool get isStaging => flavor == 'staging';
 }

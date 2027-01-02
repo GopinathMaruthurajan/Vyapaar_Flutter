@@ -126,6 +126,8 @@ class Ticket {
     required this.status,
     this.justification,
     required this.vpa,
+    this.raisedByName,
+    this.raisedByRole,
   });
 
   final int id;
@@ -140,6 +142,8 @@ class Ticket {
   final String status;
   final String? justification;
   final String vpa;
+  final String? raisedByName;
+  final String? raisedByRole;
 
   factory Ticket.fromJson(Json j) => Ticket(
     id: intOr(j, 'id'),
@@ -154,6 +158,8 @@ class Ticket {
     status: strOr(j, 'status'),
     justification: str(j, 'justification'),
     vpa: strOr(j, 'vpa'),
+    raisedByName: str(asJson(j['raisedBy']), 'name'),
+    raisedByRole: str(asJson(j['raisedBy']), 'role'),
   );
 }
 

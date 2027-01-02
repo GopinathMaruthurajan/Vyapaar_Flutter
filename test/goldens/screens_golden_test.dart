@@ -37,6 +37,19 @@ const _monoProfile = '{"status":"OK","data":{"merchantName":"Skilworth Technolog
 
 bool monoProfile = false;
 
+const _managerProfile = '{"status":"OK","data":{"merchantName":"Vasanth & Co","mobileNo":"9876543211",'
+    '"role":"MANAGER","userName":"Ravi Kumar","accessType":"SELECTED",'
+    '"tidList":[{"tid":"BEQ18843","mid":"M1"}],"vpaList":[]}}';
+
+bool managerProfile = false;
+
+const _users = '{"status":"OK","data":{"limit":10,"users":['
+    '{"id":"1","name":"Ravi Kumar","mobileNo":"9876500001","role":"MANAGER","accessType":"ALL",'
+    '"status":"ACTIVE","addedOn":"2026-12-01T11:20:00","addedBy":"Vasanth & Co"},'
+    '{"id":"2","name":"Priya Sharma","mobileNo":"9876500002","role":"MANAGER","accessType":"SELECTED",'
+    '"tidList":["BEQ18843","BEQ18845"],"vpaList":["vasanth@okicici"],'
+    '"status":"INACTIVE","addedOn":"2026-12-02T11:20:00","addedBy":"Vasanth & Co"}]}}';
+
 const _summary = '{"status":"OK","data":{'
     '"tid":[{"todaySum":258234,"todayCount":12,"yesterdaySum":344159,"yesterdayCount":20}],'
     '"staticQR":[{"todaySum":8234,"todayCount":4,"yesterdaySum":10959,"yesterdayCount":6}],'
@@ -103,7 +116,9 @@ class _FakeServer implements HttpClientAdapter {
   Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? _, Future<void>? _) async {
     final p = o.path;
     final body = p.startsWith('auth/user/profile')
-        ? (monoProfile ? _monoProfile : _profile)
+        ? (managerProfile ? _managerProfile : monoProfile ? _monoProfile : _profile)
+        : p.startsWith('auth/merchant-users')
+        ? _users
         : p.startsWith('txn/fetch-transaction-summary')
             ? _summary
             : p.startsWith('txn/get-pos-transaction-pageable')
@@ -267,6 +282,26 @@ void main() {
     await _pumpApp(tester, Routes.profile);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('profile.png'));
   });
+
+  for (final (name, route, extra) in [
+    ('manage_users', Routes.manageUsers, null),
+    ('user_details', Routes.userDetails, '2'),
+    ('edit_user', Routes.editUser, '2'),
+  ]) {
+    testWidgets(name, (tester) async {
+      await _pumpApp(tester, route, extra: extra);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('$name.png'));
+    });
+  }
+
+  for (final (name, route) in [('home_manager', Routes.home), ('profile_manager', Routes.profile)]) {
+    testWidgets(name, (tester) async {
+      managerProfile = true;
+      addTearDown(() => managerProfile = false);
+      await _pumpApp(tester, route);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('$name.png'));
+    });
+  }
 
   testWidgets('onboarding', (tester) async {
     await _pumpApp(tester, Routes.onboarding);

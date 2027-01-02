@@ -10,9 +10,11 @@ import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/config/env.dart';
+import '../../core/network/session_guard.dart';
 import '../../core/storage/app_storage.dart';
 import '../models/json.dart';
 import '../session.dart';
+import '../user_session.dart';
 import 'risk_activity.dart';
 import 'risk_models.dart';
 
@@ -81,7 +83,23 @@ class RiskTokenManager {
     return Env.riskDevMerchantId.isEmpty ? null : Env.riskDevMerchantId;
   }
 
-  String selectedTid() => _prefs.getString(RiskPrefKeys.selectedTid);
+  /// TID last selected on Home. For a Manager it is always one assigned to them, or empty when
+  /// they have none.
+  String selectedTid() {
+    final saved = _prefs.getString(RiskPrefKeys.selectedTid);
+    final session = UserSession(_ref.read(profileProvider), _prefs);
+    return session.isManager ? assignedTid(saved, session.tids) : saved;
+  }
+
+  static String assignedTid(String saved, List<String> assigned) =>
+      assigned.contains(saved) ? saved : assigned.firstOrNull ?? '';
+
+  /// No TID means "all TIDs" to the risk server, so a Manager without one must not call it.
+  bool get isBlockedForManager =>
+      UserSession(_ref.read(profileProvider), _prefs).isManager && selectedTid().isEmpty;
+
+  Future<void> handleBlockedReply(Object? body) => _ref.read(sessionGuardProvider).handleRiskReply(body);
+
   String selectedMid() => merchantId() ?? '';
 
   Future<void> selectMerchant(String? mid, {String? tid}) async {
@@ -241,6 +259,7 @@ class RiskApi {
         return const RiskEmpty();
       }
     }
+    await _tokens.handleBlockedReply(body);
     final j = body is Map ? asJson(body) : const <String, dynamic>{};
     return RiskError(
       httpCode: code,
@@ -248,6 +267,12 @@ class RiskApi {
       message: str(j, 'message') ?? 'Something went wrong ($code)',
     );
   }
+
+  /// For calls limited by [_terminalId]: empty, without a request, for a Manager who has no TID.
+  Future<RiskResult<T>> _tidCall<T>(
+    Future<Response<dynamic>> Function(Dio dio) request,
+    T Function(Json json) parse,
+  ) async => _tokens.isBlockedForManager ? const RiskEmpty() : _call(request, parse);
 
   static Json _ignore(Json j) => j;
 
@@ -260,12 +285,12 @@ class RiskApi {
     return _master;
   }
 
-  Future<RiskResult<RiskReminderPopup>> reminderPopup() => _call(
+  Future<RiskResult<RiskReminderPopup>> reminderPopup() => _tidCall(
     (d) => d.get<dynamic>('reminder-popup', queryParameters: {'terminalId': ?_terminalId()}),
     RiskReminderPopup.fromJson,
   );
 
-  Future<RiskResult<RiskNotificationsResponse>> notifications({int page = 0, int size = 50}) => _call(
+  Future<RiskResult<RiskNotificationsResponse>> notifications({int page = 0, int size = 50}) => _tidCall(
     (d) => d.get<dynamic>('notifications', queryParameters: {'terminalId': ?_terminalId(), 'page': page, 'size': size}),
     RiskNotificationsResponse.fromJson,
   );
@@ -276,7 +301,7 @@ class RiskApi {
     String? toDate,
     String? status,
     int page = 0,
-  }) => _call(
+  }) => _tidCall(
     (d) => d.get<dynamic>(
       'cases',
       queryParameters: {

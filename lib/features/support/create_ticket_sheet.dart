@@ -140,7 +140,7 @@ class _CreateTicketDialogState extends ConsumerState<_CreateTicketDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final ids = MerchantIds.of(ref.watch(profileProvider));
+    final ids = MerchantIds.ofSession(ref.watchSession());
     final devices = [
       if (ids.tids.isNotEmpty) _pos,
       if (ids.vpas.isNotEmpty) _qr,

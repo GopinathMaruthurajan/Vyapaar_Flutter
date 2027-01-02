@@ -64,7 +64,7 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
 
     return AuthScaffold(
       loading: _busy,
-      title: widget.args.isForgotPin ? 'Reset PIN' : 'Set PIN',
+      title: widget.args.isForgotPin && !widget.args.isFirstPin ? 'Reset PIN' : 'Set PIN',
       children: [
         const SizedBox(height: 24),
         const Text('Please enter 4 digit PIN', style: AuthText.body),

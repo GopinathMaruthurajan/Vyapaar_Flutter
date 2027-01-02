@@ -13,6 +13,8 @@ import '../../data/models/reports_support.dart';
 import '../../data/risk/risk_activity.dart';
 import '../../data/risk/risk_api.dart';
 import '../../data/risk/risk_models.dart';
+import '../../data/session.dart';
+import '../../data/user_session.dart';
 import '../risk_hold/risk_hold_screen.dart';
 import '../risk_hold/risk_widgets.dart';
 import '../transactions/txn_widgets.dart';
@@ -170,6 +172,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    final isOwner = !ref.watchSession().isManager;
     final open = [...?items?.where((i) => !i.isClosed)];
     final closed = [...?items?.where((i) => i.isClosed)];
     int count(List<SupportItem> list, int riskTotal) =>
@@ -192,7 +195,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(top: 6, bottom: 148),
-              children: [for (final i in list) _SupportCard(item: i, onTap: () => _openItem(i))],
+              children: [for (final i in list) _SupportCard(item: i, showRaisedBy: isOwner, onTap: () => _openItem(i))],
             ),
     );
 
@@ -255,9 +258,12 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
 }
 
 class _SupportCard extends StatelessWidget {
-  const _SupportCard({required this.item, required this.onTap});
+  const _SupportCard({required this.item, required this.showRaisedBy, required this.onTap});
 
   final SupportItem item;
+
+  /// Tells the Owner which tickets came from a Manager.
+  final bool showRaisedBy;
   final VoidCallback onTap;
 
   @override
@@ -278,6 +284,10 @@ class _SupportCard extends StatelessWidget {
       ),
     };
     final date = item.date;
+    final ticket = item.ticket;
+    final raisedBy = showRaisedBy && UserSession.isManagerRole(ticket?.raisedByRole)
+        ? ticket?.raisedByName?.trim() ?? ''
+        : '';
     const grey = TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.sonicSilver);
 
     return Padding(
@@ -321,6 +331,10 @@ class _SupportCard extends StatelessWidget {
                         'Status: ${item.status}',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.onyx),
                       ),
+                      if (raisedBy.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text('Raised by: $raisedBy', style: grey.copyWith(fontSize: 12)),
+                      ],
                       const SizedBox(height: 8),
                       Row(
                         mainAxisSize: MainAxisSize.min,

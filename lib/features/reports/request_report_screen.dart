@@ -73,6 +73,7 @@ class _RequestReportScreenState extends ConsumerState<RequestReportScreen> {
   }
 
   Future<void> _generate() async {
+    if (ref.readSession().hasNothingAssigned) return AppToast.error(MerchantIds.nothingAssigned);
     if (_from == null || _to == null) {
       return AppToast.error('Please ensure that the From Date and To Date fields are filled in correctly.');
     }
@@ -104,10 +105,11 @@ class _RequestReportScreenState extends ConsumerState<RequestReportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ids = MerchantIds.of(ref.watch(profileProvider));
+    final session = ref.watchSession();
+    final ids = MerchantIds.ofSession(session);
     final devices = [if (ids.tids.isNotEmpty) _pos, if (ids.vpas.isNotEmpty) _qr];
     // Android preselects the first device type and its first ID.
-    final device = _device ?? devices.firstOrNull;
+    final device = devices.contains(_device) ? _device : devices.firstOrNull;
     final options = device == _qr ? ids.vpas : ids.tids;
     final id = (_id != null && options.contains(_id)) ? _id : options.firstOrNull;
     final ready = _from != null && _to != null && !_busy;
@@ -169,6 +171,14 @@ class _RequestReportScreenState extends ConsumerState<RequestReportScreen> {
               items: options,
               onChanged: (v) => setState(() => _id = v),
             ),
+            if (session.isManager)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Only Terminal IDs assigned to you are listed',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.sonicSilver),
+                ),
+              ),
             const SizedBox(height: 22),
             OutlinedDropdownField<String>(
               label: 'Report Type',

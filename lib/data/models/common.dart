@@ -11,6 +11,9 @@ class BaseResponse {
 
   String? get dataMessage => data is Map ? str(asJson(data), 'message') : null;
 
+  /// verify-user: false when the user must set a PIN before the first login.
+  bool? get pinSet => boolOrNull(asJson(data), 'pinSet');
+
   factory BaseResponse.fromJson(dynamic json) {
     final j = asJson(json);
     return BaseResponse(status: str(j, 'status'), message: str(j, 'message'), data: j['data']);

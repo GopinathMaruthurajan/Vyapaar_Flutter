@@ -8,6 +8,7 @@ import '../../core/network/api_result.dart';
 import '../models/auth_profile.dart';
 import '../models/common.dart';
 import '../models/json.dart';
+import '../models/merchant_user.dart';
 import '../models/reports_support.dart';
 import '../models/requests.dart';
 import '../models/transactions.dart';
@@ -69,6 +70,27 @@ class VyapaarApi {
 
   Future<ApiResult<BaseResponse>> addTid(AddTidRequest r) =>
       _c.send((d) => d.post('auth/user/add-tid', data: r.toJson()), BaseResponse.fromJson);
+
+  // ------------------------------------------------------ user management
+
+  Future<ApiResult<MerchantUsers>> merchantUsers() =>
+      _c.send((d) => d.get('auth/merchant-users'), (j) => dataOf(j, (data) => MerchantUsers.fromJson(data as Map)));
+
+  Future<ApiResult<MerchantUser?>> addMerchantUser(MerchantUserRequest r) =>
+      _c.send((d) => d.post('auth/merchant-users', data: r.toJson()), _user);
+
+  Future<ApiResult<MerchantUser?>> updateMerchantUser(String id, MerchantUserRequest r) =>
+      _c.send((d) => d.put(_userPath(id), data: r.toJson()), _user);
+
+  Future<ApiResult<MerchantUser?>> setMerchantUserActive(String id, {required bool active}) =>
+      _c.send((d) => d.post('${_userPath(id)}/${active ? 'activate' : 'deactivate'}'), _user);
+
+  Future<ApiResult<MerchantUser?>> deleteMerchantUser(String id) => _c.send((d) => d.delete(_userPath(id)), _user);
+
+  static String _userPath(String id) => 'auth/merchant-users/${Uri.encodeComponent(id)}';
+
+  static MerchantUser? _user(dynamic json) =>
+      dataOf(json, (data) => data is Map ? MerchantUser.fromJson(asJson(data)) : null);
 
   // -------------------------------------------------------- transactions
 

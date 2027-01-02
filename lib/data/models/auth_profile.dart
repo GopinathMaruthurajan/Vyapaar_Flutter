@@ -1,9 +1,13 @@
 import 'json.dart';
 
 class LoginResponse {
-  const LoginResponse(this.accessToken);
+  const LoginResponse(this.accessToken, {this.refreshToken});
   final String accessToken;
-  factory LoginResponse.fromJson(dynamic json) => LoginResponse(strOr(asJson(json), 'access_token'));
+  final String? refreshToken;
+  factory LoginResponse.fromJson(dynamic json) {
+    final j = asJson(json);
+    return LoginResponse(strOr(j, 'access_token'), refreshToken: str(j, 'refresh_token'));
+  }
 }
 
 class EmailOtpResponse {
@@ -55,6 +59,9 @@ class ProfileData {
     required this.tidList,
     required this.vpaList,
     this.emailOtpVerified,
+    this.role,
+    this.userName,
+    this.accessType,
   });
 
   final int id;
@@ -72,6 +79,15 @@ class ProfileData {
   final List<VpaData> vpaList;
   final bool? emailOtpVerified;
 
+  /// "MANAGER" for a user the Owner added; missing or anything else means Owner.
+  final String? role;
+
+  /// The Manager's own name.
+  final String? userName;
+
+  /// "ALL" or "SELECTED".
+  final String? accessType;
+
   factory ProfileData.fromJson(Json j) => ProfileData(
     id: intOr(j, 'id'),
     email: strOr(j, 'email'),
@@ -87,6 +103,9 @@ class ProfileData {
     tidList: listOf(j['tidList'], TidData.fromJson),
     vpaList: listOf(j['vpaList'], VpaData.fromJson),
     emailOtpVerified: boolOrNull(j, 'emailOtpVerified'),
+    role: str(j, 'role'),
+    userName: str(j, 'userName'),
+    accessType: str(j, 'accessType'),
   );
 }
 

@@ -45,6 +45,7 @@ Future<void> showRiskInfoDialog(
   required String title,
   required String message,
   required String positiveText,
+  Color? positiveColor,
   VoidCallback? onPositive,
   String? negativeText,
   VoidCallback? onNegative,
@@ -117,6 +118,7 @@ Future<void> showRiskInfoDialog(
                   ],
                   RiskFilledButton(
                     label: positiveText,
+                    color: positiveColor,
                     onPressed: () {
                       Navigator.pop(ctx);
                       onPositive?.call();
@@ -135,12 +137,13 @@ Future<void> showRiskInfoDialog(
 const _buttonText = TextStyle(fontFamily: 'Montserrat', fontSize: 12, fontWeight: FontWeight.w700);
 
 class RiskFilledButton extends StatelessWidget {
-  const RiskFilledButton({super.key, required this.label, required this.onPressed, this.faded = false});
+  const RiskFilledButton({super.key, required this.label, required this.onPressed, this.faded = false, this.color});
 
   final String label;
   final VoidCallback? onPressed;
 
   final bool faded;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -148,7 +151,7 @@ class RiskFilledButton extends StatelessWidget {
     child: FilledButton(
       onPressed: onPressed ?? () {},
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.appThemeDark,
+        backgroundColor: color ?? AppColors.appThemeDark,
         foregroundColor: AppColors.white,
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 20),

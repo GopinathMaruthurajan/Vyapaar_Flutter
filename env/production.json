@@ -5,5 +5,6 @@
   "APP_STORE_ID": "",
   "RISK_API_URL": "https://test-risk.bijlipay.co.in/v1/merchant/risk/",
   "RISK_DEV_MERCHANT_ID": "",
-  "ZIPPY_URL": "https://zippy.bijlipay.co.in/"
+  "ZIPPY_URL": "https://zippy.bijlipay.co.in/",
+  "USER_MGMT_MOCK": "false"
 }

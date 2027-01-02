@@ -1,6 +1,7 @@
 import '../../core/utils/formatters.dart';
 import '../../data/models/auth_profile.dart';
 import '../../data/models/transactions.dart';
+import '../../data/user_session.dart';
 
 class RecentTxn {
   const RecentTxn({
@@ -70,6 +71,12 @@ List<RecentTxn> buildRecent(TransactionSummary s) {
 
 class MerchantIds {
   const MerchantIds(this.tids, this.vpas);
+
+  /// Shown wherever a Manager has nothing to see.
+  static const nothingAssigned = 'No Terminal ID / VPA assigned. Please contact the merchant owner.';
+
+  /// The IDs the logged-in user may see; falls back to the saved ones until the profile loads.
+  factory MerchantIds.ofSession(UserSession s) => MerchantIds(s.tids, s.vpas);
 
   factory MerchantIds.of(ProfileData? p) => MerchantIds(
     [

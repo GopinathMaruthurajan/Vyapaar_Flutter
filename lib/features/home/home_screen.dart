@@ -39,10 +39,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String? _vpa;
   TransactionSummary? _summary;
   bool _loading = true;
+  bool _refreshingProfile = false;
+  int _generation = 0; // drops replies for an ID that is no longer selected
+
+  static const _accessRefresh = Duration(seconds: 60);
+  DateTime _accessCheckedAt = DateTime.now();
+  bool _visible = true;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_visible) _refreshManagerAccess();
+      },
+    );
     _load(refreshProfile: ref.read(profileProvider) == null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -55,6 +67,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.read(riskApiProvider).registerDeviceToken(ref.read(deviceTokenProvider));
       _checkRiskReminder();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Tickers stop while another tab or page covers Home, so this tells when it is shown again.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible && !_visible) _refreshManagerAccess();
+    _visible = visible;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// The Owner can change a Manager's access at any time, so check it when Home is opened. Quiet:
+  /// Home keeps showing what it has if this fails.
+  void _refreshManagerAccess() {
+    final now = DateTime.now();
+    if (!ref.readSession().isManager || now.difference(_accessCheckedAt) < _accessRefresh) return;
+    _accessCheckedAt = now;
+    ref.read(sessionServiceProvider).refreshProfile().ignore();
+  }
+
+  /// Selects the saved TID, or the first ones this user may see.
+  void _selectIds({bool keepCurrent = false}) {
+    final ids = MerchantIds.ofSession(ref.readSession());
+    final saved = ref.read(riskTokenManagerProvider).selectedTid();
+    if (!keepCurrent || !ids.tids.contains(_tid)) _tid = ids.tids.contains(saved) ? saved : ids.tids.firstOrNull;
+    if (!keepCurrent || !ids.vpas.contains(_vpa)) _vpa = ids.vpas.firstOrNull;
+  }
+
+  /// Loads the data again when a profile refresh took away the selected TID / VPA or gave a first one.
+  void _onProfileChanged() {
+    if (_refreshingProfile || ref.read(profileProvider) == null) return;
+    final before = (_tid, _vpa);
+    _selectIds(keepCurrent: true);
+    if (before == (_tid, _vpa)) return;
+    setState(() => _summary = null);
+    _syncRiskMerchant();
+    _fetchSummary();
   }
 
   static bool _riskReminderChecked = false;
@@ -92,21 +147,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _load({bool refreshProfile = false}) async {
     setState(() => _loading = true);
     if (refreshProfile) {
+      _refreshingProfile = true;
       final r = await ref.read(sessionServiceProvider).refreshProfile();
+      _refreshingProfile = false;
+      if (!mounted) return;
       if (r case ApiFailure(:final message) when !r.isUnauthorized) AppToast.error(message);
     }
-    final ids = MerchantIds.of(ref.read(profileProvider));
-    final saved = ref.read(riskTokenManagerProvider).selectedTid();
-    _tid = ids.tids.contains(saved) ? saved : ids.tids.firstOrNull;
-    _vpa = ids.vpas.firstOrNull;
+    _selectIds();
     _syncRiskMerchant();
     await _fetchSummary();
   }
 
   Future<void> _fetchSummary() async {
+    final generation = ++_generation;
+    // Without an ID the server would answer for the whole merchant.
+    if (ref.readSession().hasNothingAssigned) {
+      return setState(() {
+        _loading = false;
+        _summary = null;
+      });
+    }
     setState(() => _loading = true);
     final result = await ref.read(vyapaarApiProvider).transactionSummary({'tid': ?_tid, 'vpa': ?_vpa});
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
     setState(() {
       _loading = false;
       // On failure show zeros / "No Record Found" rather than another TID's data.
@@ -119,9 +182,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _pick(BuildContext anchor, {required bool vpa}) async {
-    final ids = MerchantIds.of(ref.read(profileProvider));
+    final session = ref.readSession();
+    final ids = MerchantIds.ofSession(session);
     final picked = await _showIdDropdown(
       anchor,
+      canAdd: !session.isManager,
       items: vpa ? ids.vpas : ids.tids,
       selected: vpa ? _vpa : _tid,
       isVpa: vpa,
@@ -168,10 +233,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(profileProvider);
-    final ids = MerchantIds.of(profile);
+    final session = ref.watchSession();
+    ref.listen(profileProvider, (_, _) => _onProfileChanged());
+    final ids = MerchantIds.ofSession(session);
+    final manager = session.isManager;
+    final nothingAssigned = session.hasNothingAssigned;
     final s = _summary;
-    final recent = s == null ? const <RecentTxn>[] : buildRecent(s);
+    final recent = [
+      if (s != null)
+        for (final t in buildRecent(s))
+          // Nothing of a kind the Manager has no ID for, even if the server sends it.
+          if (!manager || (t.isQr ? ids.vpas : ids.tids).isNotEmpty) t,
+    ];
 
     const welcome = TextStyle(
       fontSize: 19,
@@ -200,22 +273,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       const Text('WELCOME', style: welcome),
                       Text(
-                        (profile?.merchantName ?? '').toUpperCase(),
+                        (manager ? session.userName : session.merchantName).toUpperCase(),
                         maxLines: 1, // Android: one line, "SKILWORTH TECHNOLOGIES PR…"
                         overflow: TextOverflow.ellipsis,
                         style: welcome,
                       ),
+                      if (manager)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '${session.merchantName} · Manager',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onyx),
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ],
             ),
+            if (manager && !nothingAssigned)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text(
+                  'Showing data only for Terminal IDs / VPAs assigned to you',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.sonicSilver),
+                ),
+              ),
             const SizedBox(height: 22),
             if (_loading && s == null)
               const _Skeleton()
-            else ...[
+            else if (nothingAssigned) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 26),
+                child: Text(
+                  MerchantIds.nothingAssigned,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.onyx),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const _QuickLinks(onMyDevice: null),
+            ] else ...[
               _TotalsRow(
                 ids: ids,
+                manager: manager,
                 tid: _tid,
                 vpa: _vpa,
                 summary: s,
@@ -229,7 +330,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 _RecentEmpty(onViewAll: () => context.go(Routes.transactions)),
               // Android has no promo banner here.
               const SizedBox(height: 40),
-              _QuickLinks(onMyDevice: () => showMyDeviceDialog(context)),
+              _QuickLinks(onMyDevice: manager ? null : () => showMyDeviceDialog(context)),
             ],
           ],
         ),
@@ -243,6 +344,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 class _TotalsRow extends StatelessWidget {
   const _TotalsRow({
     required this.ids,
+    required this.manager,
     required this.tid,
     required this.vpa,
     required this.summary,
@@ -251,6 +353,9 @@ class _TotalsRow extends StatelessWidget {
   });
 
   final MerchantIds ids;
+
+  /// A Manager always gets both cards; one with nothing assigned says so.
+  final bool manager;
   final String? tid;
   final String? vpa;
   final TransactionSummary? summary;
@@ -265,6 +370,7 @@ class _TotalsRow extends StatelessWidget {
       totals: summary?.tid.firstOrNull,
       background: AppColors.appTheme,
       onPick: onPickTid,
+      emptyText: manager && ids.tids.isEmpty ? 'No Terminal ID assigned' : null,
     );
     final qrCard = _TotalsCard(
       label: 'Static QR',
@@ -272,9 +378,10 @@ class _TotalsRow extends StatelessWidget {
       totals: summary?.staticQr.firstOrNull,
       background: AppColors.brightGray,
       onPick: onPickVpa,
+      emptyText: manager && ids.vpas.isEmpty ? 'No VPA assigned' : null,
     );
     // Only TIDs or only VPAs: one full-width card, totals side by side (Android mono layout).
-    if (ids.isMono) {
+    if (ids.isMono && !manager) {
       return ids.tids.isNotEmpty
           ? _TotalsCard(
               label: 'Terminal ID',
@@ -314,6 +421,7 @@ class _TotalsCard extends StatelessWidget {
     required this.background,
     required this.onPick,
     this.wide = false,
+    this.emptyText,
   });
 
   final String label;
@@ -323,6 +431,9 @@ class _TotalsCard extends StatelessWidget {
   final ValueChanged<BuildContext> onPick;
 
   final bool wide;
+
+  /// Shown in place of the field and totals.
+  final String? emptyText;
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +465,15 @@ class _TotalsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         boxShadow: kElevationToShadow[4], // Android CardView elevation: clearly visible edges
       ),
-      child: Column(
+      child: emptyText != null
+          ? Center(
+              child: Text(
+                emptyText!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.sonicSilver),
+              ),
+            )
+          : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Builder gives the dropdown its anchor (the field itself).
@@ -594,7 +713,8 @@ class _CardShell extends StatelessWidget {
 class _QuickLinks extends StatelessWidget {
   const _QuickLinks({required this.onMyDevice});
 
-  final VoidCallback onMyDevice;
+  /// Null for a Manager, who does not get this link.
+  final VoidCallback? onMyDevice;
 
   @override
   Widget build(BuildContext context) {
@@ -606,7 +726,7 @@ class _QuickLinks extends StatelessWidget {
       (Icons.insert_chart_outlined, 'My Report', () => context.go(Routes.reports)),
       (Icons.phone_in_talk_outlined, 'Support Center', () => context.go(Routes.support)),
       (Icons.error_outline, 'Risk Hold', () => context.push(Routes.riskHold)),
-      (Icons.point_of_sale, 'My Device', onMyDevice),
+      if (onMyDevice case final open?) (Icons.point_of_sale, 'My Device', open),
     ];
 
     return Container(
@@ -741,6 +861,7 @@ Future<_PickResult?> _showIdDropdown(
   required List<String> items,
   required String? selected,
   required bool isVpa,
+  required bool canAdd,
 }) {
   final box = anchor.findRenderObject()! as RenderBox;
   final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -750,6 +871,7 @@ Future<_PickResult?> _showIdDropdown(
       items: items,
       selected: selected,
       isVpa: isVpa,
+      canAdd: canAdd,
       barrierLabel: MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
     ),
   );
@@ -763,6 +885,7 @@ class _DropdownRoute extends PopupRoute<_PickResult> {
     required this.items,
     required this.selected,
     required this.isVpa,
+    required this.canAdd,
     required this.barrierLabel,
   });
 
@@ -770,6 +893,9 @@ class _DropdownRoute extends PopupRoute<_PickResult> {
   final List<String> items;
   final String? selected;
   final bool isVpa;
+
+  /// Only the Owner can add a TID / VPA.
+  final bool canAdd;
 
   @override
   final String barrierLabel;
@@ -828,7 +954,7 @@ class _DropdownRoute extends PopupRoute<_PickResult> {
                   side: const BorderSide(color: AppColors.gainsboro, width: 2),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: _DropdownList(items: items, selected: selected, isVpa: isVpa),
+                child: _DropdownList(items: items, selected: selected, isVpa: isVpa, canAdd: canAdd),
               ),
             ),
           ),
@@ -839,11 +965,12 @@ class _DropdownRoute extends PopupRoute<_PickResult> {
 }
 
 class _DropdownList extends StatelessWidget {
-  const _DropdownList({required this.items, required this.selected, required this.isVpa});
+  const _DropdownList({required this.items, required this.selected, required this.isVpa, required this.canAdd});
 
   final List<String> items;
   final String? selected;
   final bool isVpa;
+  final bool canAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -890,24 +1017,25 @@ class _DropdownList extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: 1, thickness: 1.5, color: AppColors.gainsboro),
-        InkWell(
-          onTap: () => Navigator.pop(context, _AddRequested(isVpa: isVpa)),
-          child: SizedBox(
-            height: 48,
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                const Icon(Icons.add_box_outlined, color: AppColors.onyx, size: 26),
-                const SizedBox(width: 6),
-                Text(
-                  isVpa ? 'Add VPA' : 'Add TID',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.onyx),
-                ),
-              ],
+        if (canAdd) const Divider(height: 1, thickness: 1.5, color: AppColors.gainsboro),
+        if (canAdd)
+          InkWell(
+            onTap: () => Navigator.pop(context, _AddRequested(isVpa: isVpa)),
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  const Icon(Icons.add_box_outlined, color: AppColors.onyx, size: 26),
+                  const SizedBox(width: 6),
+                  Text(
+                    isVpa ? 'Add VPA' : 'Add TID',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.onyx),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }

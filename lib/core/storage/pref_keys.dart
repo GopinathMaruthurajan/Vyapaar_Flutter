@@ -2,6 +2,12 @@ class PrefKeys {
   PrefKeys._();
 
   static const accessKey = 'ACCESS_KEY';
+  static const refreshKey = 'REFRESH_KEY';
+  static const userRole = 'USER_ROLE';
+  static const userName = 'USER_NAME';
+  static const userAccessType = 'USER_ACCESS_TYPE';
+  static const pendingBlockMerchant = 'PENDING_BLOCK_MERCHANT';
+  static const pendingBlockDeleted = 'PENDING_BLOCK_DELETED';
   static const merchantName = 'MERCHANT_NAME';
   static const deviceToken = 'DEVICE_TOKEN';
   static const password = 'PASSWORD';
@@ -19,5 +25,5 @@ class PrefKeys {
   static const speakOutEnable = 'SPEAK_OUT_ENABLE';
   static const isOnboardingCompleted = 'IS_ONBOARDING_COMPLETED';
 
-  static const secureKeys = {accessKey, password};
+  static const secureKeys = {accessKey, refreshKey, password};
 }
